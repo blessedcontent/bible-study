@@ -89,3 +89,22 @@ test('a failed send does not write the once-per-day marker', async t => {
   assert.equal((await main({ ...f, fetchImpl: async () => new Response(html) })).failCount, 2);
   assert.equal(f.writes.length, 0);
 });
+
+test('public logs omit identifiers and raw failures without disrupting cleanup', async t => {
+  const f = fixture(t);
+  const output = [];
+  t.mock.method(console, 'log', (...parts) => output.push(parts.join(' ')));
+  t.mock.method(console, 'error', (...parts) => output.push(parts.join(' ')));
+  await main({ ...f, fetchImpl: async () => new Response('', { status: 404 }) });
+  f.admin.messaging = () => ({ send: async ({ token }) => {
+    const error = new Error('sensitive-message ' + token);
+    if (token === 'test-token-one') error.code = 'messaging/invalid-registration-token';
+    throw error;
+  } });
+  const result = await main({ ...f, fetchImpl: async () => new Response(html) });
+  assert.equal(result.failCount, 2);
+  assert.deepEqual([...f.records.keys()], ['phone2']);
+  assert.equal(f.writes.length, 0);
+  assert.doesNotMatch(output.join('\n'), /phone[12]|test-token|sensitive-message/);
+  assert.match(output.join('\n'), /2 failed/);
+});

@@ -88,7 +88,7 @@ async function main(options = {}) {
     }
     const study = await studyForDate(dateStr, studies, checkOptions);
     if (!study.live) {
-      console.log(`Skipping registration ${registration.id}: ${study.url} is not live (${study.reason}). No marker written; retry next run.`);
+      console.log('Study unavailable. No marker written. Retry next run.');
       missingStudyCount++;
       continue;
     }
@@ -120,10 +120,10 @@ async function main(options = {}) {
         error.code === 'messaging/invalid-registration-token' ||
         error.code === 'messaging/registration-token-not-registered'
       ) {
-        console.log(`Removing invalid token: ${registration.id}`);
+        console.log('Removing invalid notification registration.');
         await db.collection('fcm_tokens').doc(registration.id).delete();
       } else {
-        console.log(`Send error for ${registration.id}: ${error.code || error.message}`);
+        console.log('Notification send or status update failed.');
       }
     }
   }
@@ -136,8 +136,9 @@ module.exports = { main, studyForDate, dateParts, validTimeZone, scheduledMinute
 if (require.main === module) {
   main({ dryRun: process.argv.includes('--dry-run') }).then(result => {
     if (result.failCount || result.missingStudyCount) process.exitCode = 1;
-  }).catch(err => {
-    console.error('Fatal error:', err);
+  }).catch(() => {
+    // SDK errors can contain credentials or subscriber identifiers.
+    console.error('Notification job failed. Private error details omitted.');
     process.exitCode = 1;
   });
 }
