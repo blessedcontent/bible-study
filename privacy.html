@@ -89,10 +89,10 @@ if ('serviceWorker' in navigator) {
 <main class="prose-body" id="main">
   <section class="section" id="short" aria-labelledby="short-label">
     <h2 class="section-label" id="short-label">The short version</h2>
-    <p>There is no account, no login, no email list, and no way for anyone here to know what you have read. Three things are worth knowing in more detail: a cookieless page counter, an optional daily notification, and local display and reminder preferences kept in your browser.</p>
+    <p>You can read without creating an account or signing in. There is no email list, and we do not keep a personal reading history. Three things are worth knowing in more detail: a cookieless page counter, an optional daily notification, and local display and reminder preferences kept in your browser.</p>
     <ul>
       <li>
-<strong>Nothing you read is tied to you.</strong> No account exists, so no reading history exists.</li>
+<strong>Nothing you read is tied to you.</strong> We do not tie your reading to a personal profile.</li>
       <li>
 <strong>Notifications are opt-in</strong> and can be turned off at any time.</li>
       <li><strong>Your theme and red-letter settings never leave your device.</strong></li>
@@ -116,7 +116,7 @@ if ('serviceWorker' in navigator) {
         <tr>
 <th scope="row">Notification registration</th>
 <td>Only if you opt in. It is the address your device uses to receive notifications.</td>
-<td>Firebase Cloud Messaging; the token is stored in Firestore with timestamps, a truncated browser description, your selected reminder time, and your browser’s time zone</td>
+<td>Firebase Cloud Messaging and Firestore use your push address, selected reminder time, browser time zone, and timestamps. Firebase creates an anonymous device identity to protect your reminder settings. You do not enter a name, email address, or password.</td>
 </tr>
         <tr>
 <th scope="row">Notification choice</th>
@@ -142,7 +142,7 @@ if ('serviceWorker' in navigator) {
     </table>
     <div class="notice notice--info">
       <span class="notice-mark" aria-hidden="true">i</span>
-      <span><strong>Notification records do not have a fixed expiration date.</strong> Turning notifications off here attempts to remove the device token from Firestore and Firebase. The notification sender also removes registrations that Firebase reports as invalid. GoatCounter and Google Fonts handle requests under their own privacy policies.</span>
+      <span><strong>Notification records do not have a fixed expiration date.</strong> Turning notifications off here removes the push address from the active reminder record and attempts to revoke it in Firebase. A private record can remain to preserve delivery history and prevent duplicate reminders. GoatCounter and Google Fonts handle requests under their own privacy policies.</span>
     </div>
   </section>
   <section class="section" id="controls" aria-labelledby="controls-label">
@@ -304,7 +304,7 @@ if ('serviceWorker' in navigator) {
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="./assets/notifications-ea704e45.js" defer></script>
+<script src="./assets/notifications-919babd0.js" defer></script>
 <script src="./assets/reader-controls-c8d1b1b6.js" defer></script><script src="./assets/privacy-controls-248e6144.js" defer></script>
 </body>
 </html>

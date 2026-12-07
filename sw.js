@@ -2,7 +2,9 @@
 // Cache strategy: Cache-first for studies, network-first for navigation
 // Push notifications via Firebase Cloud Messaging
 
-const CACHE_VERSION = 'dbs-v5-1-0';
+const CACHE_VERSION = 'dbs-v5-1-0-notifications-2';
+const LEGACY_NOTIFICATION_SCRIPT = '/bible-study/assets/notifications-ea704e45.js';
+const OWNED_NOTIFICATION_SCRIPT = '/bible-study/assets/notifications-919babd0.js';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const STUDY_CACHE = `${CACHE_VERSION}-studies`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
@@ -22,7 +24,7 @@ const STATIC_ASSETS = [
   '/bible-study/assets/full-text-search-8eef895a.js',
   '/bible-study/assets/verse-popover-a4ca0f9c.js',
   '/bible-study/assets/privacy-controls-248e6144.js',
-  '/bible-study/assets/notifications-ea704e45.js',
+  OWNED_NOTIFICATION_SCRIPT,
   '/bible-study/assets/cross-v8-dark-97a6d5a5.svg',
   '/bible-study/assets/cross-v8-light-65779cc7.svg',
   '/bible-study/assets/cross-v8-light-soft-7eca7c13.svg',
@@ -61,6 +63,16 @@ self.addEventListener('fetch', event => {
 
   // Only handle GET requests
   if (event.request.method !== 'GET') return;
+
+  // Cached and staged study pages can still reference the immutable older filename.
+  if (url.origin === self.location.origin && url.pathname === LEGACY_NOTIFICATION_SCRIPT) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(cache =>
+        cache.match(OWNED_NOTIFICATION_SCRIPT).then(cached => cached || fetch(OWNED_NOTIFICATION_SCRIPT))
+      )
+    );
+    return;
+  }
 
   // The full-text body index is intentionally lazy and never pre-cached.
   // Once a reader searches body text, keep one runtime copy and refresh it
