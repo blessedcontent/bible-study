@@ -17,7 +17,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from release import (PUBLIC_FILES, PUBLIC_DIRECTORIES, build_site, commit_release,
-                     deploy_needed, prepare, prepare_working, promotion, report_runway, runway)
+                     deploy_needed, preflight, prepare, prepare_working, promotion, report_runway, runway)
 
 SOURCE = Path(__file__).resolve().parents[1]
 
@@ -80,6 +80,25 @@ class ReleaseTests(unittest.TestCase):
             self.assertFalse(result['promoted'])
             self.assertEqual(result['would_deploy'], not ready)
             self.assertTrue((self.root / '2026-11-06.html').is_file())
+
+    def test_preflight_skips_build_only_when_due_pages_are_live(self):
+        self.staged('2026-11-07')
+        dates = {'today': '2026-11-06', 'target': '2026-11-07'}
+
+        def probe(root, target):
+            return {'live': (root / f'{target}.html').is_file() and target in live,
+                    'url': target, 'reason': 'simulated live check'}
+
+        live = {'2026-11-06', '2026-11-07'}
+        self.assertTrue(preflight(self.root, dates, probe)['required'])
+        self.assertTrue((self.root / 'staging' / '2026-11-07.html').is_file())
+        (self.root / '2026-11-07.html').write_text('published')
+        self.assertFalse(preflight(self.root, dates, probe)['required'])
+        self.assertIn('Staging runway:', self.output.getvalue())
+        for missing in dates.values():
+            live.remove(missing)
+            self.assertTrue(preflight(self.root, dates, probe)['required'])
+            live.add(missing)
 
     def test_push_still_deploys_reader_changes(self):
         self.assertTrue(deploy_needed('push', False, True))

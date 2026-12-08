@@ -50,7 +50,13 @@ jobs:
           node-version: '24'
           package-manager-cache: false
 
+      - name: Check whether the scheduled release is needed
+        id: preflight
+        if: github.event_name == 'schedule'
+        run: python3 scripts/release.py preflight
+
       - name: Validate reader JavaScript and release behavior
+        if: steps.preflight.outputs.required != 'false'
         run: |
           node --check assets/notifications-ea704e45.js
           node --check assets/reader-controls-c8d1b1b6.js
@@ -69,15 +75,18 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
       - name: Validate study index metadata
+        if: steps.preflight.outputs.required != 'false'
         run: |
           python3 tools/generate_studies_json.py --root . --out studies.json --check
           python3 tools/generate_search_index.py --root . --out search-index.json --check
 
       - name: Validate v5.1.0 release package
+        if: steps.preflight.outputs.required != 'false'
         run: python3 tools/validate_release_v5_1_0.py
 
       - name: Prepare release and check live lessons
         id: release
+        if: steps.preflight.outputs.required != 'false'
         run: python3 scripts/release.py prepare --event "$GITHUB_EVENT_NAME"
 
       - name: Commit and push intentional release files
