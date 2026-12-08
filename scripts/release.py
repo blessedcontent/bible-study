@@ -142,6 +142,27 @@ def refresh(root, paths_file):
     return json.loads(paths_file.read_text(encoding='utf-8'))
 
 
+def check_live_pages(root, dates, probe=live_check):
+    target = dates['target']
+    live = probe(root, target)
+    print(f"Live check {live['url']}: {live['reason']}")
+    # Also recover today's page if the 15:00 cutoff has advanced the due date.
+    today = None
+    if dates['today'] != target and (root / f"{dates['today']}.html").is_file():
+        today = probe(root, dates['today'])
+        print(f"Live check {today['url']}: {today['reason']}")
+    return live, today
+
+
+def preflight(root, dates, probe=live_check):
+    live, today = check_live_pages(root, dates, probe)
+    required = not live['live'] or (today is not None and not today['live'])
+    if not required:
+        report_runway(runway(root, dates['target']))
+        print('Due studies are live. Skipping the full release.')
+    return {'required': required, 'live': live, 'today_live': today}
+
+
 def prepare_working(root, event, dates, probe, state_dir):
     target = dates['target']
     promoted = promotion(root, target) if event != 'push' else False
@@ -152,13 +173,7 @@ def prepare_working(root, event, dates, probe, state_dir):
     (state_dir / 'release-paths.json').write_text(json.dumps(allowed) + '\n', encoding='utf-8')
     coverage = runway(root, target)
     report_runway(coverage)
-    live = probe(root, target)
-    print(f"Live check {live['url']}: {live['reason']}")
-    # Also recover today's page if the 15:00 cutoff has advanced the due date.
-    today = None
-    if dates['today'] != target and (root / f"{dates['today']}.html").is_file():
-        today = probe(root, dates['today'])
-        print(f"Live check {today['url']}: {today['reason']}")
+    live, today = check_live_pages(root, dates, probe)
     needed = deploy_needed(event, promoted, live['live']) or (today is not None and not today['live'])
     count = build_site(root, root / '_site')
     return {'target': target, 'promoted': promoted, 'would_deploy': needed,
@@ -210,7 +225,7 @@ def commit_release(root, target, paths_file):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('prepare', 'commit', 'probe', 'runway', 'build'))
+    parser.add_argument('command', choices=('prepare', 'commit', 'probe', 'runway', 'build', 'preflight'))
     parser.add_argument('--root', type=Path, default=Path('.'))
     parser.add_argument('--event', choices=('push', 'schedule', 'workflow_dispatch', 'pull_request'), default='workflow_dispatch')
     parser.add_argument('--dry-run', action='store_true')
@@ -231,6 +246,11 @@ def main():
                 for key in ('target', 'promoted', 'deploy', 'paths_file'):
                     value = result.get(key, '')
                     output.write(f'{key}={str(value).lower() if isinstance(value, bool) else value}\n')
+    elif args.command == 'preflight':
+        result = preflight(root, context(root, args.now))
+        if os.environ.get('GITHUB_OUTPUT'):
+            with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                output.write(f"required={str(result['required']).lower()}\n")
     elif args.command == 'commit':
         if os.environ.get('RELEASE_DRY_RUN') == 'true' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
             raise ValueError('Commit/push is restricted to a real release on main')
